@@ -101,7 +101,7 @@ deploy:
 	git push origin main
 	@echo "→ ssh mediaserver: pull"
 	ssh mediaserver "cd /home/joshlebed/code/movienight && git pull --rebase origin main"
-	@echo "(no service restart — next 7 AM cron picks up the new code)"
+	@echo "(no service restart — next cron run picks up the new code; the cron lines themselves are declared in homelab/etc/cron.d/mediaserver.crontab, not installed from here)"
 
 # Fast local validators (compose / py / sh syntax). Delegates to homelab's
 # check.sh — single source of truth across child repos.

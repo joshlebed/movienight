@@ -18,13 +18,13 @@ anyone running it. Homelab-specific deployment notes are below.
 
 `mediaserver`. Two cron jobs, both idempotent:
 
-- **Daily 7 AM** (`make install-cron`) — full backup: Letterboxd scrape, local
+- **Daily 7 AM** — full backup: Letterboxd scrape, local
   scan, report generation. `cron_backup.sh`. Logs to `cron.log`. After the
   data-repo commit, `scripts/post_discord_digest.py` posts a per-user
   watchlist-additions embed to Discord (same webhook media-stack uses;
   read from `media-stack/.env`). Best-effort — failure doesn't fail the
   cron. No-op on days with zero additions.
-- **Every 5 min** (`make install-refresh-cron`) — picks up the qBit
+- **Every 5 min** — picks up the qBit
   torrent-finished hook flag at
   `/home/joshlebed/code/qbittorrent-vpn/config/movienight-refresh-pending`. If
   present, runs `snapshot + unwatched` (no Letterboxd scrape) and clears the
@@ -33,7 +33,10 @@ anyone running it. Homelab-specific deployment notes are below.
 Reports land in `data/reports/` and are read by humans (no downstream
 automation depends on them).
 
-The two jobs share a flock (`/tmp/movienight-refresh.lock`) so they can't
+Both cron lines are **declared in `homelab/etc/cron.d/mediaserver.crontab`** and
+installed by homelab's `apply-host.sh` (since 2026-10-22); `make install-cron` /
+`make install-refresh-cron` are for standalone deployments and would be flagged
+as crontab drift on mediaserver. The two jobs share a flock (`/tmp/movienight-refresh.lock`) so they can't
 race on writes to `data/cache/media_library.json` or the report files. The
 poller skips if the daily run holds the lock; the daily run waits up to 600s
 for the poller. Setup recipe + verification:
