@@ -14,7 +14,7 @@
 set -u
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-FLAG=/home/joshlebed/code/qbittorrent-vpn/config/movienight-refresh-pending
+FLAG="${MOVIENIGHT_REFRESH_FLAG:-$(dirname "$0")/../qbittorrent-vpn/config/movienight-refresh-pending}"
 LOCK=/tmp/movienight-refresh.lock
 LOG="$REPO_DIR/cron-refresh.log"
 

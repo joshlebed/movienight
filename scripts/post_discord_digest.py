@@ -22,9 +22,9 @@ import subprocess
 import sys
 import urllib.request
 
-DATA_DIR = os.environ.get("DATA_DIR", "/home/joshlebed/code/movienight/data")
+DATA_DIR = os.environ.get("DATA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data"))
 ENV_PATH = os.environ.get(
-    "MEDIA_STACK_ENV", "/home/joshlebed/code/media-stack/.env"
+    "MEDIA_STACK_ENV", os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "media-stack", ".env")
 )
 
 

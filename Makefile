@@ -11,7 +11,7 @@
         clear-letterboxd-user-data help deploy check
 
 help:
-	@echo "make deploy                Push + ssh-pull on mediaserver (laptop-side)"
+	@echo "make deploy                Push + ssh-pull on the deploy host (needs deploy.local.mk)"
 	@echo "make setup                 Interactive setup wizard"
 	@echo "make backup                Run full backup (Letterboxd + snapshot + reports)"
 	@echo "make backup-local          Refresh local snapshot + reports only (skip Letterboxd)"
@@ -22,7 +22,7 @@ help:
 	@echo "make uninstall-refresh-cron  Remove */5 hook-poll cron"
 	@echo "make lint                  Run linter"
 	@echo "make format                Format code"
-	@echo "make check                 Fast local validators (delegates to homelab)"
+	@echo "make check                 Fast local validators"
 	@echo "make clear-letterboxd-user-data  Clear cached watchlist/watched data for all users"
 
 setup:
@@ -93,17 +93,22 @@ clear-letterboxd-user-data:
 	@echo "Cleared watchlist/watched cache for all users"
 
 # Publish — laptop-side. The actual service is a cron, so there's nothing
-# to restart; the next 7 AM run (or `make backup` on mediaserver) picks up
-# whatever was pulled. Standard verb across the homelab; see
-# homelab/CLAUDE.md.
+# to restart; the next cron run (or `make backup` on the host) picks up
+# whatever was pulled. The target host lives in a gitignored deploy.local.mk
+# (see deploy.local.mk.example).
+-include deploy.local.mk
+DEPLOY_HOST ?=
+DEPLOY_DIR ?=
 deploy:
+	@test -n "$(DEPLOY_HOST)" || { echo "set DEPLOY_HOST/DEPLOY_DIR in deploy.local.mk (copy deploy.local.mk.example)"; exit 2; }
 	@echo "→ git push origin main"
 	git push origin main
-	@echo "→ ssh mediaserver: pull"
-	ssh mediaserver "cd /home/joshlebed/code/movienight && git pull --rebase origin main"
-	@echo "(no service restart — next cron run picks up the new code; the cron lines themselves are declared in homelab/etc/cron.d/mediaserver.crontab, not installed from here)"
+	@echo "→ ssh $(DEPLOY_HOST): pull"
+	ssh $(DEPLOY_HOST) "cd $(DEPLOY_DIR) && git pull --rebase origin main"
+	@echo "(no service restart — the next cron run picks up the new code)"
 
-# Fast local validators (compose / py / sh syntax). Delegates to homelab's
-# check.sh — single source of truth across child repos.
+# Fast local validators. Uses the shared ../homelab/scripts/check.sh when this
+# repo is checked out alongside it; otherwise a plain py_compile pass.
 check:
-	@../homelab/scripts/check.sh "$(PWD)"
+	@if [ -x ../homelab/scripts/check.sh ]; then ../homelab/scripts/check.sh "$(PWD)"; \
+	else python3 -m compileall -q src scripts && echo "compileall ok"; fi
