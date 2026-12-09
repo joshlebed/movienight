@@ -20,12 +20,10 @@ from __future__ import annotations
 import argparse
 import itertools
 import json
-import re
 import sys
-from difflib import SequenceMatcher
 from pathlib import Path
 
-from media_backup.config import (
+from movienight.config import (
     get_cache_dir,
     get_letterboxd_cache_dir,
     get_reports_dir,
@@ -33,86 +31,22 @@ from media_backup.config import (
     get_solo_reports_dir,
     load_config,
 )
-from media_backup.film_matcher import load_manual_overrides, match_local_films
-from media_backup.letterboxd_ids import enrich_films_with_ids
-from media_backup.ratings import enrich_films_with_ratings
-
-try:
-    from rapidfuzz import fuzz as rapidfuzz
-
-    USE_RAPIDFUZZ = True
-except ImportError:
-    USE_RAPIDFUZZ = False
-
-MATCH_THRESHOLD = 85
-
-
-def normalize_title(title: str) -> str:
-    """Normalize title for comparison."""
-    t = title.lower().strip()
-    t = re.sub(r"\[[^\]]*\]", "", t)
-    t = re.sub(r"\([^)]*\)", "", t)
-
-    for suffix in [
-        "directors cut",
-        "director's cut",
-        "remastered",
-        "extended",
-        "theatrical",
-        "unrated",
-        "special edition",
-    ]:
-        t = t.replace(suffix, "")
-
-    if t.startswith("the "):
-        t = t[4:]
-
-    for roman, digit in [
-        ("viii", "8"),
-        ("vii", "7"),
-        ("vi", "6"),
-        ("iv", "4"),
-        ("iii", "3"),
-        ("ii", "2"),
-        ("v", "5"),
-        ("i", "1"),
-    ]:
-        t = re.sub(rf"\b{roman}\b", digit, t)
-
-    for char in ".:'-,!?":
-        t = t.replace(char, "")
-
-    return " ".join(t.split())
-
-
-def fuzzy_ratio(s1: str, s2: str) -> float:
-    if USE_RAPIDFUZZ:
-        return rapidfuzz.ratio(s1, s2)
-    return SequenceMatcher(None, s1, s2).ratio() * 100
-
-
-def token_sort_ratio(s1: str, s2: str) -> float:
-    if USE_RAPIDFUZZ:
-        return rapidfuzz.token_sort_ratio(s1, s2)
-    tokens1 = sorted(s1.split())
-    tokens2 = sorted(s2.split())
-    return SequenceMatcher(None, " ".join(tokens1), " ".join(tokens2)).ratio() * 100
+from movienight.film_matcher import (
+    load_manual_overrides,
+    match_local_films,
+    normalize_title,
+    titles_match,
+)
+from movienight.letterboxd_ids import enrich_films_with_ids
+from movienight.ratings import enrich_films_with_ratings
 
 
 def films_match(film1: dict, film2: dict) -> bool:
-    """Check if two films match using fuzzy matching."""
-    n1 = normalize_title(film1["title"])
-    n2 = normalize_title(film2["title"])
-
-    y1 = film1.get("year")
-    y2 = film2.get("year")
-    if y1 is not None and y2 is not None and abs(y1 - y2) > 1:
-        return False
-
-    return (
-        fuzzy_ratio(n1, n2) >= MATCH_THRESHOLD
-        or token_sort_ratio(n1, n2) >= MATCH_THRESHOLD
+    """Check if two films match (fuzzy title, year within one)."""
+    matched, _score = titles_match(
+        film1["title"], film2["title"], film1.get("year"), film2.get("year")
     )
+    return matched
 
 
 def find_in_list(film: dict, film_list: list[dict]) -> bool:
@@ -139,14 +73,6 @@ def find_local_match_by_slug(
         return slug_lookup[slug]
 
     # Fall back to fuzzy matching
-    for movie in local_movies:
-        if films_match({"title": movie["title"], "year": movie.get("year")}, film):
-            return movie
-    return None
-
-
-def find_local_match(film: dict, local_movies: list[dict]) -> dict | None:
-    """Find matching local movie for a film (fuzzy match only)."""
     for movie in local_movies:
         if films_match({"title": movie["title"], "year": movie.get("year")}, film):
             return movie
@@ -242,10 +168,14 @@ def get_local_movies(cache_dir: Path) -> tuple[list[dict], dict[str, dict]]:
         # First get IMDB/TMDB IDs from Letterboxd pages (for reliable OMDb lookup)
         films_needing_ids = [f for f in films_for_enrichment if not f.get("imdb_id")]
         if films_needing_ids:
-            print(f"  Fetching IMDB IDs for {len(films_needing_ids)} local movies...", file=sys.stderr)
+            print(
+                f"  Fetching IMDB IDs for {len(films_needing_ids)} local movies...", file=sys.stderr
+            )
             enrich_films_with_ids(films_needing_ids)
 
-        print(f"  Enriching {len(films_for_enrichment)} local movies with ratings...", file=sys.stderr)
+        print(
+            f"  Enriching {len(films_for_enrichment)} local movies with ratings...", file=sys.stderr
+        )
         enrich_films_with_ratings(films_for_enrichment)
 
         # Copy ratings back to movie dicts
@@ -268,15 +198,10 @@ def get_local_movies(cache_dir: Path) -> tuple[list[dict], dict[str, dict]]:
     return movies, slug_lookup
 
 
-def format_rating(lb_rating: float | None, imdb_rating: float | None) -> str:
-    """Format ratings as a compact string."""
-    lb_str = f"{lb_rating:.1f}" if lb_rating else "-.-"
-    imdb_str = f"{imdb_rating:.1f}" if imdb_rating else "-.-"
-    return f"{lb_str} / {imdb_str}"
-
-
 def format_film_table(
-    films: list[tuple[float | None, float | None, int | None, int | None, int | None, str, str | None]],
+    films: list[
+        tuple[float | None, float | None, int | None, int | None, int | None, str, str | None]
+    ],
 ) -> str:
     """Format films as a markdown table.
 
@@ -291,7 +216,10 @@ def format_film_table(
         key=lambda x: (-(x[0] or 0), -(x[1] or 0), x[5].lower()),
     )
 
-    lines = ["| LB | IMDb | RT | MC | Year | Title | Letterboxd |", "|---:|-----:|---:|---:|:----:|:------|:-----------|"]
+    lines = [
+        "| LB | IMDb | RT | MC | Year | Title | Letterboxd |",
+        "|---:|-----:|---:|---:|:----:|:------|:-----------|",
+    ]
     for lb_rating, imdb_rating, rt_rating, metacritic, year, title, film_slug in sorted_films:
         year_str = str(year) if year else "????"
         lb_str = f"{lb_rating:.1f}" if lb_rating else "-"
@@ -301,7 +229,9 @@ def format_film_table(
         # Escape pipe characters to avoid breaking markdown table
         title_escaped = title.replace("|", "∣")
         lb_url = f"[Link](https://letterboxd.com/film/{film_slug}/)" if film_slug else "-"
-        lines.append(f"| {lb_str} | {imdb_str} | {rt_str} | {mc_str} | {year_str} | {title_escaped} | {lb_url} |")
+        lines.append(
+            f"| {lb_str} | {imdb_str} | {rt_str} | {mc_str} | {year_str} | {title_escaped} | {lb_url} |"
+        )
 
     return "\n".join(lines) + "\n"
 
@@ -345,9 +275,13 @@ def process_user(
 
         local_match = find_local_match_by_slug(film, local_movies, slug_lookup)
         if local_match:
-            watchlist_available.append((lb_rating, imdb_rating, rt_rating, metacritic, year, title, film_slug))
+            watchlist_available.append(
+                (lb_rating, imdb_rating, rt_rating, metacritic, year, title, film_slug)
+            )
         else:
-            watchlist_missing.append((lb_rating, imdb_rating, rt_rating, metacritic, year, title, film_slug))
+            watchlist_missing.append(
+                (lb_rating, imdb_rating, rt_rating, metacritic, year, title, film_slug)
+            )
 
     # Process local movies for library_unwatched and library_watched
     for movie in local_movies:
@@ -365,9 +299,13 @@ def process_user(
         film_slug = movie.get("letterboxd_slug")
 
         if is_watched and not is_on_watchlist:
-            library_watched.append((lb_rating, imdb_rating, rt_rating, metacritic, year, title, film_slug))
+            library_watched.append(
+                (lb_rating, imdb_rating, rt_rating, metacritic, year, title, film_slug)
+            )
         elif not is_watched and not is_on_watchlist:
-            library_unwatched.append((lb_rating, imdb_rating, rt_rating, metacritic, year, title, film_slug))
+            library_unwatched.append(
+                (lb_rating, imdb_rating, rt_rating, metacritic, year, title, film_slug)
+            )
 
     print(f"  Watchlist available: {len(watchlist_available)} films", file=sys.stderr)
     print(f"  Watchlist missing: {len(watchlist_missing)} films", file=sys.stderr)
@@ -465,9 +403,13 @@ def process_pair(
 
         local_match = find_local_match_by_slug(film1, local_movies, slug_lookup)
         if local_match:
-            shared_available.append((lb_rating, imdb_rating, rt_rating, metacritic, year, title, film_slug))
+            shared_available.append(
+                (lb_rating, imdb_rating, rt_rating, metacritic, year, title, film_slug)
+            )
         else:
-            shared_missing.append((lb_rating, imdb_rating, rt_rating, metacritic, year, title, film_slug))
+            shared_missing.append(
+                (lb_rating, imdb_rating, rt_rating, metacritic, year, title, film_slug)
+            )
 
     # Find local movies both users have watched (and neither has on watchlist)
     shared_watched = []
@@ -477,7 +419,9 @@ def process_pair(
         movie_dict = {"title": title, "year": year}
 
         both_watched = find_in_list(movie_dict, watched1) and find_in_list(movie_dict, watched2)
-        on_either_watchlist = find_in_list(movie_dict, watchlist1) or find_in_list(movie_dict, watchlist2)
+        on_either_watchlist = find_in_list(movie_dict, watchlist1) or find_in_list(
+            movie_dict, watchlist2
+        )
 
         if both_watched and not on_either_watchlist:
             lb_rating = movie.get("letterboxd_rating")
@@ -485,7 +429,9 @@ def process_pair(
             rt_rating = movie.get("rotten_tomatoes")
             metacritic = movie.get("metacritic")
             film_slug = movie.get("letterboxd_slug")
-            shared_watched.append((lb_rating, imdb_rating, rt_rating, metacritic, year, title, film_slug))
+            shared_watched.append(
+                (lb_rating, imdb_rating, rt_rating, metacritic, year, title, film_slug)
+            )
 
     # Sort names for consistent filename
     pair_name = "_".join(sorted([user1, user2]))
@@ -561,9 +507,7 @@ def main() -> None:
     if not users and config.get("letterboxd_username"):
         users = [config["letterboxd_username"]]
 
-    ap = argparse.ArgumentParser(
-        description="Generate unified markdown reports for film lists"
-    )
+    ap = argparse.ArgumentParser(description="Generate unified markdown reports for film lists")
     ap.add_argument("--users", nargs="+", default=users, help="Letterboxd usernames")
     args = ap.parse_args()
 

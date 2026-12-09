@@ -14,9 +14,7 @@ class BencodeError(Exception):
     pass
 
 
-def _bdecode(
-    data: bytes, i: int = 0, capture_info: bool = False
-) -> tuple[Any, int, bytes | None]:
+def _bdecode(data: bytes, i: int = 0, capture_info: bool = False) -> tuple[Any, int, bytes | None]:
     """Decode bencode, returning (value, next_index, info_slice_bytes or None)."""
     if i >= len(data):
         raise BencodeError("Unexpected end of data")
@@ -108,9 +106,7 @@ def decode_torrent(torrent_path: Path) -> tuple[dict[bytes, Any], str | None, st
     return val, infohash, name or torrent_path.stem
 
 
-def build_magnet(
-    torrent_dict: dict[bytes, Any], infohash: str, display_name: str
-) -> str | None:
+def build_magnet(torrent_dict: dict[bytes, Any], infohash: str, display_name: str) -> str | None:
     """Build a magnet link with trackers from torrent metadata.
 
     Includes:

@@ -7,8 +7,9 @@ the previous run's commit and the current one. Diffs the per-user
 watchlist JSONs between them and posts a single Discord embed listing
 additions per user.
 
-Reads the Discord webhook URL from media-stack's .env (same channel
-Seerr's lifecycle webhook posts to).
+The webhook comes from the environment (cron_backup.sh loads local.env):
+DISCORD_WEBHOOK_URL, or DISCORD_WEBHOOK_ENV_FILE naming a file that has a
+DISCORD_WEBHOOK_URL= line. With neither set the digest is skipped.
 
 Usage:
   post_discord_digest.py <prev_commit> <current_commit>
@@ -18,27 +19,44 @@ import datetime as _dt
 import glob
 import json
 import os
+import re
 import subprocess
 import sys
 import urllib.request
+from pathlib import Path
 
-DATA_DIR = os.environ.get("DATA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data"))
-ENV_PATH = os.environ.get(
-    "MEDIA_STACK_ENV", os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "media-stack", ".env")
-)
+DATA_DIR = os.environ.get("DATA_DIR") or str(Path(__file__).resolve().parent.parent / "data")
 
 
 def read_webhook_url() -> str:
-    if "DISCORD_WEBHOOK_URL" in os.environ:
+    if os.environ.get("DISCORD_WEBHOOK_URL"):
         return os.environ["DISCORD_WEBHOOK_URL"]
+    env_file = os.environ.get("DISCORD_WEBHOOK_ENV_FILE")
+    if not env_file:
+        return ""
     try:
-        with open(ENV_PATH) as f:
+        with open(env_file) as f:
             for line in f:
                 if line.startswith("DISCORD_WEBHOOK_URL="):
                     return line.strip().split("=", 1)[1]
     except OSError:
         pass
     return ""
+
+
+def data_repo_label() -> str:
+    """'owner/repo' of the data repo's origin remote, or '' if it has none."""
+    try:
+        url = subprocess.check_output(
+            ["git", "remote", "get-url", "origin"],
+            cwd=DATA_DIR,
+            stderr=subprocess.DEVNULL,
+            text=True,
+        ).strip()
+    except (subprocess.CalledProcessError, OSError):
+        return ""
+    m = re.search(r"[:/]([^/:]+/[^/]+?)(?:\.git)?$", url)
+    return m.group(1) if m else ""
 
 
 def git_show(commit: str, path: str) -> str | None:
@@ -73,7 +91,8 @@ def diff_watchlists(prev_commit: str, current_commit: str) -> dict[str, list[dic
     """
     repo_root = subprocess.check_output(
         ["git", "rev-parse", "--show-toplevel"],
-        cwd=DATA_DIR, text=True,
+        cwd=DATA_DIR,
+        text=True,
     ).strip()
     files = glob.glob(os.path.join(repo_root, "cache/letterboxd/*_watchlist.json"))
     additions: dict[str, list[dict]] = {}
@@ -83,11 +102,12 @@ def diff_watchlists(prev_commit: str, current_commit: str) -> dict[str, list[dic
         user = os.path.basename(rel).removesuffix("_watchlist.json")
         prev = load_watchlist(git_show(prev_commit, rel))
         cur = load_watchlist(git_show(current_commit, rel))
-        prev_ids = {film.get("tmdb_id") or film.get("imdb_id") or film["title"]
-                    for film in prev}
-        new = [film for film in cur
-               if (film.get("tmdb_id") or film.get("imdb_id") or film["title"])
-               not in prev_ids]
+        prev_ids = {film.get("tmdb_id") or film.get("imdb_id") or film["title"] for film in prev}
+        new = [
+            film
+            for film in cur
+            if (film.get("tmdb_id") or film.get("imdb_id") or film["title"]) not in prev_ids
+        ]
         if new:
             additions[user] = new
     return additions
@@ -113,7 +133,7 @@ def format_embed(additions: dict[str, list[dict]]) -> dict:
             year = f.get("year")
             rating = f.get("letterboxd_rating")
             url = f.get("film_url")
-            line = f"- "
+            line = "- "
             if url:
                 line += f"[{title} ({year})]({url})" if year else f"[{title}]({url})"
             else:
@@ -132,14 +152,16 @@ def format_embed(additions: dict[str, list[dict]]) -> dict:
     if len(desc) > 4000:
         desc = desc[:3990] + "\n…"
 
+    footer = f"{total} new films across {len(additions)} watchlist(s)"
+    repo = data_repo_label()
+    if repo:
+        footer += f" — see {repo} on GitHub"
+
     return {
         "title": f"📋 Watchlist additions — {today}",
         "description": desc,
         "color": 0x5865F2,  # blurple
-        "footer": {
-            "text": f"{total} new films across {len(additions)} watchlist(s) — "
-                    f"see joshlebed/movienight-data on GitHub",
-        },
+        "footer": {"text": footer},
     }
 
 
@@ -166,8 +188,7 @@ def post_to_discord(webhook_url: str, embed: dict) -> bool:
 
 def main():
     if len(sys.argv) != 3:
-        print(f"usage: {sys.argv[0]} <prev_commit> <current_commit>",
-              file=sys.stderr)
+        print(f"usage: {sys.argv[0]} <prev_commit> <current_commit>", file=sys.stderr)
         sys.exit(2)
     prev_commit, current_commit = sys.argv[1], sys.argv[2]
 
@@ -188,8 +209,10 @@ def main():
 
     ok = post_to_discord(webhook_url, embed)
     total = sum(len(v) for v in additions.values())
-    print(f"posted digest: {total} additions across {len(additions)} users → "
-          f"{'ok' if ok else 'FAILED'}")
+    print(
+        f"posted digest: {total} additions across {len(additions)} users → "
+        f"{'ok' if ok else 'FAILED'}"
+    )
 
 
 if __name__ == "__main__":

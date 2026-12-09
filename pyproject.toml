@@ -1,7 +1,7 @@
 [project]
-name = "media-backup"
+name = "movienight"
 version = "1.0.0"
-description = "Automated daily snapshots of media library with metadata extraction"
+description = "Sync Letterboxd watchlists with a local media library and report what is ready to watch"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -18,18 +18,18 @@ fuzzy = [
 ]
 
 [project.scripts]
-snapshot = "media_backup.snapshot:main"
-unwatched = "media_backup.unwatched:main"
-letterboxd = "media_backup.letterboxd:main"
-setup-wizard = "media_backup.setup:main"
-match-films = "media_backup.film_matcher:main"
+snapshot = "movienight.snapshot:main"
+unwatched = "movienight.unwatched:main"
+letterboxd = "movienight.letterboxd:main"
+setup-wizard = "movienight.setup:main"
+match-films = "movienight.film_matcher:main"
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/media_backup"]
+packages = ["src/movienight"]
 
 [tool.ruff]
 target-version = "py311"
@@ -52,4 +52,4 @@ ignore = [
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["media_backup"]
+known-first-party = ["movienight"]

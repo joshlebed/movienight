@@ -11,8 +11,8 @@ from datetime import datetime
 import requests
 from bs4 import BeautifulSoup
 
-from media_backup.config import get_letterboxd_film_cache_path
-from media_backup.ratings import RateLimiter
+from movienight.config import get_letterboxd_film_cache_path
+from movienight.ratings import RateLimiter
 
 MAX_WORKERS = 5
 

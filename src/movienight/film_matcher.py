@@ -26,13 +26,13 @@ try:
 except ImportError:
     USE_RAPIDFUZZ = False
 
-from media_backup.config import (
+from movienight.config import (
     get_cache_dir,
     get_film_id_cache_path,
     get_letterboxd_cache_dir,
     get_manual_overrides_path,
 )
-from media_backup.letterboxd_ids import (
+from movienight.letterboxd_ids import (
     load_letterboxd_film_cache,
     save_letterboxd_film_cache,
 )
@@ -68,10 +68,12 @@ rate_limiter = RateLimiter()
 def create_session() -> requests.Session:
     """Create a requests session with browser-like headers."""
     session = requests.Session()
-    session.headers.update({
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-        "Accept-Language": "en-US,en;q=0.9",
-    })
+    session.headers.update(
+        {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+            "Accept-Language": "en-US,en;q=0.9",
+        }
+    )
     return session
 
 
@@ -270,6 +272,7 @@ def search_letterboxd(
 
     return None
 
+
 # Cache entry structure for film_id_cache.json:
 # {
 #   "folder_name": {
@@ -388,7 +391,9 @@ def token_sort_ratio(s1: str, s2: str) -> float:
     return SequenceMatcher(None, " ".join(tokens1), " ".join(tokens2)).ratio() * 100
 
 
-def titles_match(title1: str, title2: str, year1: int | None, year2: int | None) -> tuple[bool, float]:
+def titles_match(
+    title1: str, title2: str, year1: int | None, year2: int | None
+) -> tuple[bool, float]:
     """Check if two titles match, returns (match, score)."""
     # Year filter: must be within 1 year
     if year1 and year2 and abs(year1 - year2) > 1:
@@ -623,7 +628,10 @@ def print_unmatched_report(unmatched_movies: list[dict]) -> None:
         folder = movie.get("folder", "?")
         title = movie.get("title", "?")
         year = movie.get("year", "?")
-        print(f'  "{folder}": {{"letterboxd_slug": "SLUG_HERE"}},  # {title} ({year})', file=sys.stderr)
+        print(
+            f'  "{folder}": {{"letterboxd_slug": "SLUG_HERE"}},  # {title} ({year})',
+            file=sys.stderr,
+        )
 
     if len(unmatched_movies) > 20:
         print(f"\n  ... and {len(unmatched_movies) - 20} more", file=sys.stderr)
@@ -642,17 +650,20 @@ def main() -> None:
         description="Match local movies to Letterboxd films and cache IDs"
     )
     parser.add_argument(
-        "--force", "-f",
+        "--force",
+        "-f",
         action="store_true",
         help="Force rematch all films (ignore cache)",
     )
     parser.add_argument(
-        "--dry-run", "-n",
+        "--dry-run",
+        "-n",
         action="store_true",
         help="Don't save cache (preview only)",
     )
     parser.add_argument(
-        "--verbose", "-v",
+        "--verbose",
+        "-v",
         action="store_true",
         help="Log each match decision",
     )

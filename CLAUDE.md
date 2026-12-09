@@ -2,66 +2,67 @@
 
 # agent notes for movienight
 
-This project is generally distributable — the README applies to anyone running
-it. Deployment notes for the reference install are below.
+This repo is **public** and distributable: the README applies to anyone running
+it. Nothing about a particular install belongs in tracked files — no host
+names, addresses, user names or absolute paths. Per-deployment values live in
+three gitignored files:
 
-## deployed on
+| file | holds | template |
+| --- | --- | --- |
+| `data/config.json` | Letterboxd users, library paths | `config.example.json` |
+| `local.env` | refresh-flag path and Discord webhook for the cron scripts | `local.env.example` |
+| `deploy.local.mk` | `DEPLOY_HOST` / `DEPLOY_DIR` for `make deploy` | `deploy.local.mk.example` |
 
-A Linux media server (the host that also runs the torrent client and Jellyfin).
-Two cron jobs, both idempotent:
+## layout
 
-- **Daily 7 AM** — full backup: Letterboxd scrape, local
-  scan, report generation. `cron_backup.sh`. Logs to `cron.log`. After the
-  data-repo commit, `scripts/post_discord_digest.py` posts a per-user
-  watchlist-additions embed to Discord (same webhook media-stack uses;
-  read from `media-stack/.env`). Best-effort — failure doesn't fail the
-  cron. No-op on days with zero additions.
-- **Every 5 min** — picks up the qBit
-  torrent-finished hook flag at
-  `<qbittorrent config dir>/movienight-refresh-pending` (path in `cron_refresh_on_flag.sh`). If
-  present, runs `snapshot + unwatched` (no Letterboxd scrape) and clears the
-  flag. `cron_refresh_on_flag.sh`. Logs to `cron-refresh.log`.
+- `src/movienight/` — the package. `letterboxd` (scrape), `snapshot` (scan the
+  library), `unwatched` (reports), `film_matcher` (folder → Letterboxd match;
+  the one home of title normalisation and fuzzy matching), `setup` (wizard).
+- `cron_backup.sh` — the daily run: scrape, scan, reports, commit and push
+  `data/`, then `scripts/post_discord_digest.py` posts the watchlist additions
+  (best-effort; skipped when no webhook is configured or nothing was added).
+- `cron_refresh_on_flag.sh` — the poller: when the file named by
+  `MOVIENIGHT_REFRESH_FLAG` exists, run `snapshot` + `unwatched` (no scrape)
+  and clear it. Logs to `cron-refresh.log`.
+- `tests/` — unit tests for the pure matching logic.
 
-Reports land in `data/reports/` and are read by humans (no downstream
-automation depends on them).
+The two cron scripts share a flock (`/tmp/movienight-refresh.lock`) so they
+cannot race on `data/cache/media_library.json` or the reports: the poller
+skips if the daily run holds it; the daily run waits up to 600 s.
 
-In the reference install both cron lines are managed centrally (the deployment
-owns the host's crontab); `make install-cron` / `make install-refresh-cron` are
-for standalone installs. The two jobs share a flock (`/tmp/movienight-refresh.lock`) so they can't
-race on writes to `data/cache/media_library.json` or the report files. The
-poller skips if the daily run holds the lock; the daily run waits up to 600s
-for the poller.
+## running it on a schedule
+
+This repo installs no cron entries. Whoever owns the host's crontab adds two
+lines: `cron_backup.sh >> cron.log 2>&1` daily, and `cron_refresh_on_flag.sh`
+every few minutes. Cron gives no useful PATH; both scripts add `~/.local/bin`
+themselves so `uv` resolves.
+
+## check and deploy
+
+- `make check` — the lint gate (ruff with this repo's config over the whole
+  repo, plus shellcheck when the shared `check.sh` is checked out alongside),
+  `ruff format --check`, then the tests. Run before every push.
+- `make format` — apply the formatter.
+- `make deploy` — `check`, push, pull on `DEPLOY_HOST`, then a `✓` line
+  proving the host's checkout is at the pushed commit, the package imports
+  there and the cron entry points parse. Nothing is restarted: the next cron
+  run uses the new code.
 
 ## data directory
 
-`data/` is gitignored on purpose — it's intended to be its own private git repo
-for backup/version-history purposes. On the deployed host, check whether `data/.git`
-exists and what its remote is before assuming a fresh setup. Do not commit
+`data/` is gitignored on purpose — it is meant to be its own private git repo
+(backup and version history). On a deployed host, check whether `data/.git`
+exists and what its remote is before assuming a fresh setup. Never commit
 anything inside `data/` to this repo.
 
 ## key gotchas
 
-1. **Library paths are per-deployment.** `data/config.json` references
-   `media_directories` paths that are valid on that host only. Don't propagate
-   those paths into code or docs — they're intentionally per-deployment.
+1. **The watched-films scrape is cached for 6 months** (`make backup`);
+   watchlists are always fetched fresh. `make backup-force` bypasses the cache
+   during development or after Letterboxd changes its pages.
 
-2. **Letterboxd scraper has a 6-month cache** by default (`make backup`). Use
-   `make backup-force` to bypass during development or after upstream Letterboxd
-   changes.
+2. **`rapidfuzz` is optional** (the `fuzzy` extra). Without it matching falls
+   back to `difflib`, with slightly different scores; tests must pass either
+   way.
 
-3. **The cron job depends on `make` and `uv` being on the cron PATH.** If the
-   daily run starts failing silently, check `crontab -l` and confirm `uv`
-   resolves under `/bin/sh`.
-
-4. **No production-critical impact** if this fails — reports just get stale.
-
-## development
-
-- `make setup` — interactive wizard (config + optional data-repo init)
-- `make backup` — full backup, uses cache
-- `make backup-force` — bypass cache
-- `make install-cron` / `make uninstall-cron` — manage the cron entry
-  (idempotent)
-- `make check` — syntax validators + `make lint` (ruff on `src/`); run before
-  every push. `make format` formats. ruff comes from the `dev` extra, pulled in
-  by the targets themselves.
+3. **Nothing depends on the reports.** If a run fails, they are just stale.

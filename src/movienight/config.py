@@ -29,14 +29,15 @@ def load_config() -> dict:
 
 
 def get_media_directories() -> tuple[Path, Path]:
-    """Get media directories from config, with defaults."""
-    config = load_config()
-    media_dirs = config.get("media_directories", {})
-
-    movies_dir = Path(media_dirs.get("movies", "/mnt/vault/movies"))
-    tv_dir = Path(media_dirs.get("tv", "/mnt/vault/tv"))
-
-    return movies_dir, tv_dir
+    """Get the (movies, tv) directories from config; both are required."""
+    media_dirs = load_config().get("media_directories", {})
+    missing = [key for key in ("movies", "tv") if not media_dirs.get(key)]
+    if missing:
+        raise SystemExit(
+            f"data/{CONFIG_FILENAME}: media_directories is missing {', '.join(missing)}"
+            " (run `make setup`)"
+        )
+    return Path(media_dirs["movies"]), Path(media_dirs["tv"])
 
 
 def get_torrents_directory() -> Path | None:

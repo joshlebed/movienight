@@ -23,8 +23,8 @@ machines, and automated daily backups via cron.
 ## Quick Start
 
 ```bash
-git clone https://github.com/you/backup_movie_list.git
-cd backup_movie_list
+git clone <this repo's URL> movienight
+cd movienight
 make setup      # Interactive wizard
 make backup     # Run first backup
 ```
@@ -40,8 +40,8 @@ The setup wizard will:
 If you already have a backup repo from a previous setup:
 
 ```bash
-git clone https://github.com/you/backup_movie_list.git
-cd backup_movie_list
+git clone <this repo's URL> movienight
+cd movienight
 make setup      # Choose "Restore from existing backup repo"
 ```
 
@@ -62,13 +62,25 @@ The `shared/` filename uses alphabetically-sorted usernames joined with `_`
 
 ```bash
 make backup         # Full backup (uses 6-month cache)
+make backup-local   # Rescan the library and rebuild reports, no Letterboxd scrape
 make backup-force   # Force fresh Letterboxd scrape
-make install-cron   # Install daily cron job (7am)
-make uninstall-cron # Remove cron job
 ```
 
-The cron commands are idempotent - run `make install-cron` again anytime to
-update the schedule.
+## Running it on a schedule
+
+Add two lines to the crontab of the machine that holds the library (adjust
+the path and times):
+
+```cron
+0 7 * * *   /path/to/movienight/cron_backup.sh >> /path/to/movienight/cron.log 2>&1
+*/5 * * * * /path/to/movienight/cron_refresh_on_flag.sh
+```
+
+The first is the full daily run. The second is optional: it rebuilds the
+reports within minutes of the library changing, when something touches a flag
+file (for example a torrent client's "run on torrent finished" hook). Set the
+flag's path, and optionally a Discord webhook for a daily "new on the
+watchlists" post, in `local.env` (copy `local.env.example`).
 
 ## Advanced
 
@@ -122,7 +134,7 @@ separate private repo, or do it manually:
 ```bash
 cd data
 git init
-git remote add origin git@github.com:you/media-backup-data.git
+git remote add origin git@github.com:you/movienight-data.git
 ```
 
 </details>
@@ -131,9 +143,10 @@ git remote add origin git@github.com:you/media-backup-data.git
 <summary>Development</summary>
 
 ```bash
-make check          # Syntax validators + lint
-make lint           # Run linter (ruff, from the dev extra)
+make check          # Lint, format check and tests
+make test           # Just the tests
 make format         # Format code
+make deploy         # check, push, pull on your deploy host (see deploy.local.mk.example)
 ```
 
 </details>

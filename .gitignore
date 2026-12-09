@@ -23,5 +23,8 @@ build/
 *.swp
 *.swo
 
-.project-plan/
+.ruff_cache/
+
+# Per-deployment settings (templates: deploy.local.mk.example, local.env.example)
 deploy.local.mk
+local.env

@@ -107,7 +107,7 @@ wheels = [
 ]
 
 [[package]]
-name = "media-backup"
+name = "movienight"
 version = "1.0.0"
 source = { editable = "." }
 dependencies = [

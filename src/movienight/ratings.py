@@ -21,7 +21,7 @@ from pathlib import Path
 import requests
 from bs4 import BeautifulSoup
 
-from media_backup.config import get_cache_dir, load_config
+from movienight.config import get_cache_dir, load_config
 
 RATINGS_CACHE_FILE = "ratings_cache.json"
 CACHE_TTL_DAYS = 180  # 6 months
@@ -83,10 +83,12 @@ def is_cache_entry_valid(entry: dict) -> bool:
 
 def create_session() -> requests.Session:
     session = requests.Session()
-    session.headers.update({
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-        "Accept-Language": "en-US,en;q=0.9",
-    })
+    session.headers.update(
+        {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+            "Accept-Language": "en-US,en;q=0.9",
+        }
+    )
     return session
 
 
@@ -202,9 +204,7 @@ def fetch_imdb_rating_scrape(
     """Fetch IMDb rating by scraping. Returns (rating, imdb_id)."""
     try:
         query = f"{title} {year}" if year else title
-        search_url = (
-            f"https://www.imdb.com/find/?q={requests.utils.quote(query)}&s=tt&ttype=ft"
-        )
+        search_url = f"https://www.imdb.com/find/?q={requests.utils.quote(query)}&s=tt&ttype=ft"
 
         rate_limiter.wait("imdb.com")
         r = session.get(search_url, timeout=15)
@@ -267,9 +267,7 @@ def fetch_ratings_for_film(
     # IMDb + RT + Metacritic
     if omdb_api_key:
         # Use existing imdb_id if available (more reliable than title search)
-        omdb = fetch_omdb_ratings(
-            session, title, year, omdb_api_key, imdb_id=existing_imdb_id
-        )
+        omdb = fetch_omdb_ratings(session, title, year, omdb_api_key, imdb_id=existing_imdb_id)
         imdb_rating = omdb["imdb_rating"]
         imdb_id = omdb["imdb_id"] or existing_imdb_id
         rt_rating = omdb["rotten_tomatoes"]

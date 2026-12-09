@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Interactive setup wizard for media-backup."""
+"""Interactive setup wizard for movienight."""
 
 import json
 import os
@@ -293,7 +293,7 @@ def fresh_setup(repo_root: Path, data_dir: Path, config_path: Path) -> int:
     if prompt_yes_no("Set up backup repo?", default=True):
         print()
         print("Create a private repo on GitHub first, then enter the URL.")
-        remote_url = prompt("Remote URL", "git@github.com:user/media-backup-data.git")
+        remote_url = prompt("Remote URL", "git@github.com:user/movienight-data.git")
 
         if remote_url:
             print()
@@ -342,7 +342,7 @@ def main():
 
     print()
     print("=" * 50)
-    print("  Media Library Backup - Setup")
+    print("  MovieNight - Setup")
     print("=" * 50)
 
     # Check prerequisites

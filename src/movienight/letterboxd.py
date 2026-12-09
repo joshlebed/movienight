@@ -23,13 +23,13 @@ from pathlib import Path
 import requests
 from bs4 import BeautifulSoup
 
-from media_backup.config import get_letterboxd_cache_dir, load_config
-from media_backup.letterboxd_ids import enrich_films_with_ids
-from media_backup.ratings import enrich_films_with_ratings
+from movienight.config import get_letterboxd_cache_dir, load_config
+from movienight.letterboxd_ids import enrich_films_with_ids
+from movienight.ratings import enrich_films_with_ratings
 
 LETTERBOXD_BASE = "https://letterboxd.com"
-WATCHED_CACHE_MAX_AGE_HOURS = 24 * 30 * 6  # 6 months - watched history changes rarely
-WATCHLIST_CACHE_MAX_AGE_HOURS = 0  # Always fetch fresh - watchlist changes frequently
+# Watched history changes rarely; the watchlist is always fetched fresh.
+WATCHED_CACHE_MAX_AGE_HOURS = 24 * 30 * 6  # 6 months
 
 
 def get_file_age_hours(path: Path) -> float | None:
@@ -96,12 +96,14 @@ def parse_films_from_page(html: str) -> list[dict]:
             with contextlib.suppress(ValueError):
                 year = int(m.group(2))
 
-        films.append({
-            "title": title,
-            "year": year,
-            "film_slug": slug,
-            "film_url": film_url,
-        })
+        films.append(
+            {
+                "title": title,
+                "year": year,
+                "film_slug": slug,
+                "film_url": film_url,
+            }
+        )
 
     return films
 
@@ -146,10 +148,12 @@ def scrape_films(
 def create_session() -> requests.Session:
     """Create a requests session with appropriate headers."""
     session = requests.Session()
-    session.headers.update({
-        "User-Agent": "letterboxd-scraper/1.0 (+https://github.com/joshlebed/backup_movie_list)",
-        "Accept-Language": "en-US,en;q=0.9",
-    })
+    session.headers.update(
+        {
+            "User-Agent": "movienight/1.0 (+https://github.com/joshlebed/movienight)",
+            "Accept-Language": "en-US,en;q=0.9",
+        }
+    )
     return session
 
 

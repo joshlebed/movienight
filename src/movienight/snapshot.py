@@ -14,8 +14,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from media_backup.config import get_cache_dir, get_media_directories, get_torrents_directory
-from media_backup.torrent import load_torrents, match_torrent
+from movienight.config import get_cache_dir, get_media_directories, get_torrents_directory
+from movienight.torrent import load_torrents, match_torrent
 
 VIDEO_EXTENSIONS = {".mkv", ".mp4", ".avi", ".m4v", ".mov", ".wmv", ".ts"}
 
@@ -301,9 +301,7 @@ def process_media_folder(folder: Path, media_type: str) -> dict | None:
     return entry
 
 
-def scan_directory(
-    base_dir: Path, media_type: str, torrents: list | None = None
-) -> list:
+def scan_directory(base_dir: Path, media_type: str, torrents: list | None = None) -> list:
     """Scan a directory for media folders and optionally match to torrents."""
     if not base_dir.exists():
         print(f"Warning: Directory not found: {base_dir}", file=sys.stderr)
@@ -325,41 +323,6 @@ def scan_directory(
                 items.append(item)
 
     return items
-
-
-def generate_human_readable(media_list: list) -> str:
-    """Generate a minimal human-readable list with years and titles."""
-    lines = []
-
-    movies = sorted(
-        [m for m in media_list if m.get("type") == "movie"],
-        key=lambda x: (x.get("title") or x.get("folder", "")).lower(),
-    )
-    tv_shows = sorted(
-        [m for m in media_list if m.get("type") == "tv"],
-        key=lambda x: (x.get("title") or x.get("folder", "")).lower(),
-    )
-
-    if movies:
-        lines.append("# Movies")
-        lines.append("")
-        for item in movies:
-            title = item.get("title") or item.get("folder")
-            year = item.get("year")
-            year_str = str(year) if year else "????"
-            lines.append(f"({year_str}) {title}")
-        lines.append("")
-
-    if tv_shows:
-        lines.append("# TV Shows")
-        lines.append("")
-        for item in tv_shows:
-            title = item.get("title") or item.get("folder")
-            year = item.get("year")
-            year_str = str(year) if year else "????"
-            lines.append(f"({year_str}) {title}")
-
-    return "\n".join(lines)
 
 
 def main() -> None:

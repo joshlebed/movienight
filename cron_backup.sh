@@ -1,13 +1,11 @@
-#!/bin/bash
-# Daily backup script for media library data
-#
-# This script:
+#!/usr/bin/env bash
+# cron_backup.sh — the daily run (also `make backup`):
 # 1. Scrapes Letterboxd watched films and watchlists for all users
 # 2. Scans local media directories
 # 3. Generates per-user filtered lists
 # 4. Commits and pushes changes to the data repo
 # 5. Posts a Discord digest of per-user watchlist additions since the
-#    previous run (best-effort)
+#    previous run (best-effort; needs a webhook in local.env)
 
 set -e
 
@@ -19,14 +17,21 @@ DATA_DIR="$REPO_DIR/data"
 
 cd "$REPO_DIR"
 
-# Serialize against the */5 hook-driven refresh in cron_refresh_on_flag.sh —
-# both write data/cache/media_library.json and data/reports/*.md, and
-# concurrent runs would interleave. We wait (the daily run is more important
-# than skipping a poll); the poller does -n and skips if we hold the lock.
+# Per-deployment settings (see local.env.example), exported for the digest script.
+if [ -f "$REPO_DIR/local.env" ]; then
+    set -a
+    # shellcheck source=/dev/null  # per-deployment file, absent from the repo
+    . "$REPO_DIR/local.env"
+    set +a
+fi
+
+# Serialize against cron_refresh_on_flag.sh: both write
+# data/cache/media_library.json and data/reports/*.md, and concurrent runs
+# would interleave. This run waits for the lock; the poller skips if we hold it.
 exec 9>/tmp/movienight-refresh.lock
 flock -w 600 9 || { echo "ERROR: failed to acquire /tmp/movienight-refresh.lock after 600s"; exit 1; }
 
-echo "=== Media Library Backup - $(date) ==="
+echo "=== MovieNight daily run - $(date) ==="
 
 if [ ! -d "$DATA_DIR" ]; then
     echo "Error: data/ directory not found. Run setup first."
@@ -77,8 +82,7 @@ fi
 # Step 5: Post Discord digest of watchlist additions since the last run.
 # Only fires when this run actually produced a new commit — otherwise the
 # diff would be against an old HEAD~1 and re-post the same additions every
-# day. Reads DISCORD_WEBHOOK_URL from media-stack/.env. Best-effort —
-# failure here doesn't fail the cron.
+# day. Best-effort — failure here doesn't fail the cron.
 echo ""
 echo "--- Posting Discord digest ---"
 POST_COMMIT_SHA=$(git rev-parse HEAD 2>/dev/null || true)
