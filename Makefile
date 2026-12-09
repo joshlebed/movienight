@@ -22,7 +22,7 @@ help:
 	@echo "make uninstall-refresh-cron  Remove */5 hook-poll cron"
 	@echo "make lint                  Run linter"
 	@echo "make format                Format code"
-	@echo "make check                 Fast local validators"
+	@echo "make check                 Syntax validators + lint (fails if either fails)"
 	@echo "make clear-letterboxd-user-data  Clear cached watchlist/watched data for all users"
 
 setup:
@@ -79,11 +79,12 @@ uninstall-refresh-cron:
 	@crontab -l 2>/dev/null | grep -v "$(REFRESH_CRON_MARKER)" | crontab - || true
 	@echo "Refresh-poll cron removed"
 
+# ruff lives in the `dev` extra; --extra dev makes these work on a fresh clone.
 lint:
-	uv run ruff check src/
+	uv run --extra dev ruff check src/
 
 format:
-	uv run ruff format src/
+	uv run --extra dev ruff format src/
 
 clean:
 	rm -rf .ruff_cache __pycache__ src/**/__pycache__
@@ -107,8 +108,10 @@ deploy:
 	ssh $(DEPLOY_HOST) "cd $(DEPLOY_DIR) && git pull --rebase origin main"
 	@echo "(no service restart — the next cron run picks up the new code)"
 
-# Fast local validators. Uses the shared ../homelab/scripts/check.sh when this
-# repo is checked out alongside it; otherwise a plain py_compile pass.
+# Local validators: a syntax pass (the shared ../homelab/scripts/check.sh when
+# this repo is checked out alongside it, otherwise plain compileall), then the
+# linter. Either failing fails `check`.
 check:
 	@if [ -x ../homelab/scripts/check.sh ]; then ../homelab/scripts/check.sh "$(PWD)"; \
 	else python3 -m compileall -q src scripts && echo "compileall ok"; fi
+	@$(MAKE) --no-print-directory lint

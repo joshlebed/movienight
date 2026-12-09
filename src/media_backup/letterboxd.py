@@ -12,6 +12,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import re
 import sys
@@ -92,10 +93,8 @@ def parse_films_from_page(html: str) -> list[dict]:
         m = re.search(r"^(.+?)\s*\((\d{4})\)$", full_name)
         if m:
             title = m.group(1).strip()
-            try:
+            with contextlib.suppress(ValueError):
                 year = int(m.group(2))
-            except ValueError:
-                pass
 
         films.append({
             "title": title,

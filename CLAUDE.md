@@ -62,4 +62,6 @@ anything inside `data/` to this repo.
 - `make backup-force` — bypass cache
 - `make install-cron` / `make uninstall-cron` — manage the cron entry
   (idempotent)
-- `make install-dev` / `make lint` / `make format` — dev tooling
+- `make check` — syntax validators + `make lint` (ruff on `src/`); run before
+  every push. `make format` formats. ruff comes from the `dev` extra, pulled in
+  by the targets themselves.

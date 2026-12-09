@@ -131,8 +131,8 @@ git remote add origin git@github.com:you/media-backup-data.git
 <summary>Development</summary>
 
 ```bash
-make install-dev    # Install dev tools
-make lint           # Run linter
+make check          # Syntax validators + lint
+make lint           # Run linter (ruff, from the dev extra)
 make format         # Format code
 ```
 

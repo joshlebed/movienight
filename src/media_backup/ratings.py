@@ -8,6 +8,7 @@ Results are cached for 6 months.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import re
 import sys
@@ -167,10 +168,8 @@ def fetch_omdb_ratings(
         # IMDb rating
         imdb_rating = data.get("imdbRating")
         if imdb_rating and imdb_rating != "N/A":
-            try:
+            with contextlib.suppress(ValueError):
                 result["imdb_rating"] = float(imdb_rating)
-            except ValueError:
-                pass
 
         result["imdb_id"] = data.get("imdbID")
 

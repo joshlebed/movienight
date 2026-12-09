@@ -117,10 +117,7 @@ def films_match(film1: dict, film2: dict) -> bool:
 
 def find_in_list(film: dict, film_list: list[dict]) -> bool:
     """Check if film exists in list."""
-    for f in film_list:
-        if films_match(film, f):
-            return True
-    return False
+    return any(films_match(film, f) for f in film_list)
 
 
 def find_local_match_by_slug(
